@@ -33,6 +33,41 @@
         <main class="main-content">
             <!-- Dashboard View -->
             <div id="view-dashboard" class="view-section active">
+
+                <!-- ── Live Price Ticker ─────────────────────────────── -->
+                <div class="live-ticker-bar panel" id="live-ticker-bar">
+                    <div class="live-ticker-left">
+                        <span class="live-badge" id="live-badge">
+                            <span class="live-pulse"></span>LIVE
+                        </span>
+                        <span class="live-ticker-symbol" id="live-ticker-symbol">AAPL</span>
+                        <span class="live-price" id="live-price">—</span>
+                        <span class="live-change" id="live-change">—</span>
+                    </div>
+                    <div class="live-ticker-right">
+                        <div class="live-stat">
+                            <span class="live-stat-label">Day High</span>
+                            <span class="live-stat-value" id="live-high">—</span>
+                        </div>
+                        <div class="live-stat">
+                            <span class="live-stat-label">Day Low</span>
+                            <span class="live-stat-value" id="live-low">—</span>
+                        </div>
+                        <div class="live-stat">
+                            <span class="live-stat-label">Prev Close</span>
+                            <span class="live-stat-value" id="live-prev">—</span>
+                        </div>
+                        <div class="live-stat">
+                            <span class="live-stat-label">Updated</span>
+                            <span class="live-stat-value" id="live-updated">—</span>
+                        </div>
+                        <button class="live-pause-btn" id="live-pause-btn" title="Pause auto-refresh">
+                            <svg id="live-pause-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                            <svg id="live-play-icon"  width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="5,3 19,12 5,21"/></svg>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="chart-section panel">
                     <div class="chart-header" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
                         <div class="stock-selector-container">
@@ -151,16 +186,61 @@
             <!-- Performance View -->
             <div id="view-performance" class="view-section">
                 <h2>Model Performance Metrics</h2>
+
+                <!-- Metric cards -->
                 <div class="panel" style="margin-top: 24px;">
-                    <h3>Transformer vs LSTM Comparison</h3>
-                    <div class="metrics-grid" id="metrics-container" style="margin-top: 16px;">
-                        <!-- Metrics injected here via JS -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                        <h3 style="margin:0;">Transformer Model — Test Set Results</h3>
+                        <span id="metrics-note" style="font-size:11px; color:var(--text-secondary);"></span>
+                    </div>
+                    <div class="metrics-grid" id="metrics-container">
+                        <!-- Injected by JS -->
                     </div>
                 </div>
+
+                <!-- Direction Accuracy call-out -->
+                <div class="panel dir-accuracy-panel" id="dir-accuracy-panel" style="margin-top:0; display:none;">
+                    <div class="dir-accuracy-inner">
+                        <div>
+                            <div class="dir-accuracy-label">Direction Accuracy</div>
+                            <div class="dir-accuracy-sub">% of test-set moves where model predicted correct Up/Down direction</div>
+                        </div>
+                        <div class="dir-accuracy-value" id="dir-accuracy-value">—</div>
+                    </div>
+                    <div class="dir-accuracy-bar-track">
+                        <div class="dir-accuracy-bar-fill" id="dir-accuracy-bar" style="width:0%;"></div>
+                    </div>
+                </div>
+
+                <!-- Training + Validation Loss Curves -->
                 <div class="panel" style="margin-top: 24px;">
-                    <h3>Training Loss Curves</h3>
+                    <h3>Training &amp; Validation Loss Curves</h3>
                     <div class="chart-container">
                         <canvas id="lossChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Actual vs Predicted backtest -->
+                <div class="panel" style="margin-top: 24px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <h3 style="margin:0;">Actual vs Predicted — Held-Out Test Set</h3>
+                        <select id="backtest-ticker-select" class="backtest-select">
+                            <option value="AAPL">AAPL</option>
+                            <option value="MSFT">MSFT</option>
+                            <option value="NVDA">NVDA</option>
+                            <option value="TSLA">TSLA</option>
+                            <option value="GOOGL">GOOGL</option>
+                            <option value="META">META</option>
+                            <option value="AMZN">AMZN</option>
+                            <option value="NFLX">NFLX</option>
+                            <option value="AMD">AMD</option>
+                            <option value="INTC">INTC</option>
+                        </select>
+                    </div>
+                    <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">Blue = actual close price &nbsp;·&nbsp; Dashed = model prediction &nbsp;·&nbsp; Last 15% of 2-year data</p>
+                    <div id="backtest-loading" style="color:var(--text-secondary); font-size:13px; display:none;">Loading backtest data…</div>
+                    <div class="chart-container">
+                        <canvas id="backtestChart"></canvas>
                     </div>
                 </div>
             </div>

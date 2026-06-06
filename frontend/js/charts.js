@@ -233,8 +233,9 @@ function renderAttentionChart(weights) {
     });
 }
 
-// Training Loss Curves Chart
-function renderLossChart(epochs, transformerLoss, lstmLoss) {
+// Training + Validation Loss Curves Chart
+// Accepts: epochs[], trainLoss[], valLoss[]   (val replaces the old LSTM dummy line)
+function renderLossChart(epochs, trainLoss, valLoss) {
     const ctx = document.getElementById('lossChart').getContext('2d');
 
     if (lossChartInstance) {
@@ -247,8 +248,8 @@ function renderLossChart(epochs, transformerLoss, lstmLoss) {
             labels: epochs,
             datasets: [
                 {
-                    label: 'Transformer',
-                    data: transformerLoss,
+                    label: 'Train Loss',
+                    data: trainLoss,
                     borderColor: '#3b82f6',
                     backgroundColor: 'rgba(59, 130, 246, 0.08)',
                     borderWidth: 2.5,
@@ -259,11 +260,12 @@ function renderLossChart(epochs, transformerLoss, lstmLoss) {
                     tension: 0.4
                 },
                 {
-                    label: 'LSTM',
-                    data: lstmLoss,
+                    label: 'Val Loss',
+                    data: valLoss,
                     borderColor: '#f59e0b',
                     backgroundColor: 'rgba(245, 158, 11, 0.08)',
                     borderWidth: 2.5,
+                    borderDash: [5, 3],
                     pointRadius: 0,
                     pointHoverRadius: 5,
                     pointHoverBackgroundColor: '#f59e0b',
@@ -275,10 +277,7 @@ function renderLossChart(epochs, transformerLoss, lstmLoss) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: {
-                intersect: false,
-                mode: 'index'
-            },
+            interaction: { intersect: false, mode: 'index' },
             plugins: {
                 legend: {
                     display: true,
@@ -300,35 +299,106 @@ function renderLossChart(epochs, transformerLoss, lstmLoss) {
                     padding: 12,
                     callbacks: {
                         title: (items) => `Epoch ${items[0].label}`,
-                        label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)}`
+                        label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(5)}`
                     }
                 }
             },
             scales: {
                 x: {
-                    title: {
-                        display: true,
-                        text: 'Epoch',
-                        color: '#64748b',
-                        font: { size: 12, family: 'Inter' }
-                    },
+                    title: { display: true, text: 'Epoch', color: '#64748b', font: { size: 12 } },
                     grid: { display: false, drawBorder: false },
-                    ticks: {
-                        color: '#64748b',
-                        maxTicksLimit: 10
-                    }
+                    ticks: { color: '#64748b', maxTicksLimit: 10 }
                 },
                 y: {
-                    title: {
-                        display: true,
-                        text: 'Loss (MSE)',
+                    title: { display: true, text: 'Loss (MSE)', color: '#64748b', font: { size: 12 } },
+                    grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
+                    ticks: { color: '#64748b', callback: (v) => v.toFixed(4) }
+                }
+            }
+        }
+    });
+}
+
+// ── Actual vs Predicted backtest chart ───────────────────────────────────
+let backtestChartInstance = null;
+
+function renderBacktestChart(dates, actuals, predicted) {
+    const ctx = document.getElementById('backtestChart').getContext('2d');
+
+    if (backtestChartInstance) {
+        backtestChartInstance.destroy();
+    }
+
+    backtestChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [
+                {
+                    label: 'Actual Price',
+                    data: actuals,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59,130,246,0.07)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    fill: true,
+                    tension: 0.2,
+                    order: 2,
+                },
+                {
+                    label: 'Model Prediction',
+                    data: predicted,
+                    borderColor: '#10b981',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [6, 3],
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    fill: false,
+                    tension: 0.2,
+                    order: 1,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: {
                         color: '#64748b',
-                        font: { size: 12, family: 'Inter' }
-                    },
+                        usePointStyle: true,
+                        pointStyle: 'circle',
+                        padding: 20,
+                        font: { size: 13, family: 'Inter' }
+                    }
+                },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    titleColor: '#f1f5f9',
+                    bodyColor: '#94a3b8',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    padding: 12,
+                    callbacks: {
+                        label: (ctx) => ` ${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false, drawBorder: false },
+                    ticks: { color: '#64748b', maxTicksLimit: 8 }
+                },
+                y: {
                     grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
                     ticks: {
                         color: '#64748b',
-                        callback: (v) => v.toFixed(2)
+                        callback: (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 0 })
                     }
                 }
             }

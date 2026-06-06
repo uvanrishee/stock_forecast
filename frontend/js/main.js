@@ -1,5 +1,11 @@
 const API_BASE = 'http://localhost:5000/api';
 
+// ── Live price state ──────────────────────────────────────────────────────
+let livePriceInterval = null;
+let livePricePaused   = false;
+const LIVE_INTERVAL_MS = 30_000;   // refresh every 30 seconds
+let livePrevPrice     = null;      // tracks previous price for flash direction
+
 document.addEventListener('DOMContentLoaded', () => {
     // Navigation
     const navLinks = document.querySelectorAll('nav ul li a');
@@ -42,6 +48,11 @@ document.addEventListener('DOMContentLoaded', () => {
         loadIndicatorsData(ticker);
         loadInsightsData();
         loadPredictionHistory(ticker);
+
+        // Reset live ticker for the new stock
+        livePrevPrice = null;
+        document.getElementById('live-ticker-symbol').innerText = ticker;
+        fetchLivePrice(ticker);
     });
 
     // Initial Load
@@ -77,6 +88,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const period = e.target.getAttribute('data-range').toLowerCase();
             loadStockData(ticker, period);
         });
+    });
+
+    // ── Live price init ────────────────────────────────────────────────────
+    const initialTicker = stockSelect.value;
+    document.getElementById('live-ticker-symbol').innerText = initialTicker;
+    fetchLivePrice(initialTicker);
+    startLivePolling(initialTicker);
+
+    document.getElementById('live-pause-btn').addEventListener('click', () => {
+        const ticker = document.getElementById('stock-select').value;
+        toggleLivePause(ticker);
     });
 });
 
@@ -200,48 +222,115 @@ async function loadInsightsData() {
 }
 
 async function loadPerformanceData() {
+    const defaultTicker = document.getElementById('stock-select').value;
+
     try {
-        const res = await fetch(`${API_BASE}/metrics`);
+        const res  = await fetch(`${API_BASE}/metrics`);
         const data = await res.json();
-        
+
         if (data) {
-            // --- Metrics cards ---
+            // ── Metric cards ──────────────────────────────────────────────
             const container = document.getElementById('metrics-container');
             container.innerHTML = '';
-            
-            const metricsData = data.metrics || data; // support both shapes
+
+            const metricsData = data.metrics || {};
+            let dirAccuracy   = null;
+
             Object.keys(metricsData).forEach(model => {
-                const metrics = metricsData[model];
-                const card = document.createElement('div');
-                card.className = 'metric-card';
-                card.innerHTML = `
-                    <h4 style="margin-bottom: 12px; color: var(--accent-color);">${model}</h4>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                        <span class="metric-label">MAE</span>
-                        <span style="font-weight: 500;">${metrics.MAE.toFixed(2)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                        <span class="metric-label">RMSE</span>
-                        <span style="font-weight: 500;">${metrics.RMSE.toFixed(2)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span class="metric-label">R² Score</span>
-                        <span style="font-weight: 500;">${metrics.R2.toFixed(2)}</span>
-                    </div>
-                `;
-                container.appendChild(card);
+                const m = metricsData[model];
+
+                // Check for "not yet trained" placeholder
+                if (m.MAE === null) {
+                    const noteEl = document.getElementById('metrics-note');
+                    if (noteEl) noteEl.textContent = '⚠ Run retrain.py to generate real metrics';
+                    return;
+                }
+
+                const fields = [
+                    { label: 'MAE',  value: `$${Number(m.MAE).toFixed(2)}` },
+                    { label: 'RMSE', value: `$${Number(m.RMSE).toFixed(2)}` },
+                    { label: 'R² Score', value: Number(m.R2).toFixed(4) },
+                ];
+
+                fields.forEach(({ label, value }) => {
+                    const card = document.createElement('div');
+                    card.className = 'metric-card';
+                    card.innerHTML = `
+                        <span class="metric-label">${label}</span>
+                        <span class="metric-value highlight">${value}</span>
+                    `;
+                    container.appendChild(card);
+                });
+
+                if (m.Direction_Accuracy !== undefined && m.Direction_Accuracy !== null) {
+                    dirAccuracy = m.Direction_Accuracy;
+                }
             });
 
-            // --- Loss curves ---
+            // ── Direction Accuracy panel ──────────────────────────────────
+            const daPanel = document.getElementById('dir-accuracy-panel');
+            const daValue = document.getElementById('dir-accuracy-value');
+            const daBar   = document.getElementById('dir-accuracy-bar');
+
+            if (dirAccuracy !== null && daPanel) {
+                daPanel.style.display = 'block';
+                daValue.textContent   = `${dirAccuracy.toFixed(1)}%`;
+                // Animate bar after a short delay so CSS transition fires
+                setTimeout(() => { daBar.style.width = `${dirAccuracy}%`; }, 80);
+                // Colour: green if ≥ 55%, amber if ≥ 45%, red otherwise
+                if (dirAccuracy >= 55) {
+                    daValue.style.color = 'var(--positive)';
+                } else if (dirAccuracy >= 45) {
+                    daValue.style.color = '#f59e0b';
+                } else {
+                    daValue.style.color = 'var(--negative)';
+                }
+            }
+
+            // ── Loss curves (train + val) ─────────────────────────────────
             if (data.loss_curves) {
                 const lc = data.loss_curves;
-                renderLossChart(lc.epochs, lc.transformer_loss, lc.lstm_loss);
+                // Support both old (transformer_loss/lstm_loss) and new (train_loss/val_loss) shapes
+                const trainArr = lc.train_loss      || lc.transformer_loss || [];
+                const valArr   = lc.val_loss        || lc.lstm_loss        || [];
+                renderLossChart(lc.epochs, trainArr, valArr);
             }
         }
     } catch (err) {
-        console.error("Performance loading error:", err);
+        console.error('Performance loading error:', err);
+    }
+
+    // ── Backtest chart ────────────────────────────────────────────────────
+    await loadBacktestChart(defaultTicker);
+
+    // Wire up the backtest ticker selector
+    const btSelect = document.getElementById('backtest-ticker-select');
+    if (btSelect && !btSelect._wired) {
+        btSelect._wired = true;
+        btSelect.addEventListener('change', (e) => loadBacktestChart(e.target.value));
     }
 }
+
+async function loadBacktestChart(ticker) {
+    const loading = document.getElementById('backtest-loading');
+    if (loading) loading.style.display = 'block';
+
+    try {
+        const res  = await fetch(`${API_BASE}/backtest/${ticker}`);
+        const data = await res.json();
+
+        if (data && data.dates && data.actual) {
+            renderBacktestChart(data.dates, data.actual, data.predicted);
+        } else if (data.error) {
+            console.warn('Backtest error:', data.error);
+        }
+    } catch (err) {
+        console.error('Backtest fetch error:', err);
+    } finally {
+        if (loading) loading.style.display = 'none';
+    }
+}
+
 
 async function loadIndicatorsData(ticker) {
     document.getElementById('indicators-results').innerHTML = '<span style="color: var(--text-secondary);">Loading indicators...</span>';
@@ -294,5 +383,92 @@ async function loadPredictionHistory(ticker) {
         }
     } catch (err) {
         container.innerHTML = '<span style="color: var(--negative);">Error loading history</span>';
+    }
+}
+
+// ── Live price helpers ────────────────────────────────────────────────────
+
+async function fetchLivePrice(ticker) {
+    try {
+        const res  = await fetch(`${API_BASE}/live-price/${ticker}`);
+        const data = await res.json();
+        if (data.error) return;
+
+        const priceEl   = document.getElementById('live-price');
+        const changeEl  = document.getElementById('live-change');
+        const highEl    = document.getElementById('live-high');
+        const lowEl     = document.getElementById('live-low');
+        const prevEl    = document.getElementById('live-prev');
+        const updatedEl = document.getElementById('live-updated');
+
+        // ── Price flash animation ─────────────────────────────────────────
+        const direction = livePrevPrice === null ? null
+                        : data.price > livePrevPrice ? 'up'
+                        : data.price < livePrevPrice ? 'down'
+                        : null;
+        livePrevPrice = data.price;
+
+        priceEl.textContent = `$${data.price.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+
+        if (direction) {
+            const flashClass = direction === 'up' ? 'flash-up' : 'flash-down';
+            priceEl.classList.add(flashClass);
+            setTimeout(() => priceEl.classList.remove(flashClass), 1200);
+        }
+
+        // ── Change badge ──────────────────────────────────────────────────
+        const isPos = data.change >= 0;
+        const sign  = isPos ? '+' : '';
+        changeEl.textContent = `${sign}$${data.change.toFixed(2)}  (${sign}${data.pct_change.toFixed(2)}%)`;
+        changeEl.className   = `live-change ${isPos ? 'positive' : 'negative'}`;
+
+        // ── Stats row ─────────────────────────────────────────────────────
+        highEl.textContent = data.day_high  ? `$${data.day_high.toFixed(2)}`  : '—';
+        lowEl.textContent  = data.day_low   ? `$${data.day_low.toFixed(2)}`   : '—';
+        prevEl.textContent = `$${data.prev_close.toFixed(2)}`;
+
+        // Show local time of last refresh
+        const now = new Date();
+        updatedEl.textContent = now.toLocaleTimeString([], {
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+
+    } catch (err) {
+        console.warn('Live price fetch failed:', err);
+    }
+}
+
+function startLivePolling(ticker) {
+    clearInterval(livePriceInterval);
+    livePriceInterval = setInterval(() => {
+        if (!livePricePaused) {
+            fetchLivePrice(document.getElementById('stock-select').value);
+        }
+    }, LIVE_INTERVAL_MS);
+}
+
+function toggleLivePause(ticker) {
+    livePricePaused = !livePricePaused;
+
+    const badge     = document.getElementById('live-badge');
+    const pauseIcon = document.getElementById('live-pause-icon');
+    const playIcon  = document.getElementById('live-play-icon');
+    const btn       = document.getElementById('live-pause-btn');
+
+    if (livePricePaused) {
+        badge.classList.add('paused');
+        pauseIcon.style.display = 'none';
+        playIcon.style.display  = 'block';
+        btn.title = 'Resume auto-refresh';
+    } else {
+        badge.classList.remove('paused');
+        pauseIcon.style.display = 'block';
+        playIcon.style.display  = 'none';
+        btn.title = 'Pause auto-refresh';
+        // Immediately fetch on resume so the user doesn't wait 30s
+        fetchLivePrice(document.getElementById('stock-select').value);
     }
 }

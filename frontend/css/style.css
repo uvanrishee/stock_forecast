@@ -312,3 +312,251 @@ nav ul li a:hover, nav ul li.active a {
     border: 1px dashed rgba(167, 139, 250, 0.6);
     flex-shrink: 0;
 }
+
+/* ── Live Price Ticker ─────────────────────────────────────────────────── */
+.live-ticker-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 0;          /* panel already has margin-bottom */
+    padding: 14px 20px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-color: #334155;
+    position: relative;
+    overflow: hidden;
+}
+
+/* subtle shimmer stripe */
+.live-ticker-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 60%, rgba(59,130,246,0.04) 100%);
+    pointer-events: none;
+}
+
+.live-ticker-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.live-ticker-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+/* ── LIVE badge ── */
+.live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #10b981;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.live-badge.paused {
+    background: rgba(100, 116, 139, 0.15);
+    border-color: rgba(100, 116, 139, 0.35);
+    color: #64748b;
+}
+
+/* pulsing dot */
+.live-pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.live-pulse::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: rgba(16, 185, 129, 0.4);
+    animation: liveRipple 1.6s ease-out infinite;
+}
+
+.live-badge.paused .live-pulse,
+.live-badge.paused .live-pulse::after {
+    animation: none;
+    background: #64748b;
+}
+
+@keyframes liveRipple {
+    0%   { transform: scale(0.8); opacity: 0.8; }
+    100% { transform: scale(2.2); opacity: 0; }
+}
+
+/* ── Ticker symbol ── */
+.live-ticker-symbol {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f1f5f9;
+    letter-spacing: 0.5px;
+}
+
+/* ── Live price ── */
+.live-price {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f1f5f9;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+}
+
+.live-price.flash-up   { color: #10b981; }
+.live-price.flash-down { color: #ef4444; }
+
+/* ── Change badge ── */
+.live-change {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.3s, color 0.3s;
+}
+
+.live-change.positive {
+    background: rgba(16, 185, 129, 0.18);
+    color: #10b981;
+}
+
+.live-change.negative {
+    background: rgba(239, 68, 68, 0.18);
+    color: #ef4444;
+}
+
+/* ── Stats ── */
+.live-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.live-stat-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.live-stat-value {
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Pause button ── */
+.live-pause-btn {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #64748b;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+}
+
+.live-pause-btn:hover {
+    background: rgba(255,255,255,0.12);
+    color: #f1f5f9;
+}
+
+/* ── Direction Accuracy panel ──────────────────────────────────────────── */
+.dir-accuracy-panel {
+    border-top: none !important;
+    border-radius: 0 0 0 0;
+    padding-top: 16px !important;
+    background: linear-gradient(135deg,
+        rgba(16,185,129,0.04) 0%,
+        rgba(59,130,246,0.04) 100%);
+}
+
+.dir-accuracy-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.dir-accuracy-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.dir-accuracy-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    max-width: 420px;
+}
+
+.dir-accuracy-value {
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--positive);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.dir-accuracy-bar-track {
+    height: 6px;
+    background: var(--border-color);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.dir-accuracy-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    border-radius: 3px;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Backtest ticker select ─────────────────────────────────────────────── */
+.backtest-select {
+    background: var(--panel-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 12px;
+    font-family: var(--font-family);
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.backtest-select:hover,
+.backtest-select:focus {
+    border-color: var(--accent-color);
+}
