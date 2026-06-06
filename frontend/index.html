@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Forecast Analytics</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent-color)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+                <h2>Forecast</h2>
+            </div>
+            <nav>
+                <ul>
+                    <li class="active"><a href="#" id="nav-dashboard">Dashboard</a></li>
+                    <li><a href="#" id="nav-insights">Insights</a></li>
+                    <li><a href="#" id="nav-performance">Performance</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="view-section active">
+                <div class="chart-section panel">
+                    <div class="chart-header" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+                        <div class="stock-selector-container">
+                            <label for="stock-select" style="font-weight: 500;">Asset:</label>
+                            <select id="stock-select">
+                                <option value="AAPL">AAPL</option>
+                                <option value="MSFT">MSFT</option>
+                                <option value="NVDA">NVDA</option>
+                                <option value="TSLA">TSLA</option>
+                                <option value="GOOGL">GOOGL</option>
+                                <option value="META">META</option>
+                                <option value="AMZN">AMZN</option>
+                                <option value="NFLX">NFLX</option>
+                                <option value="AMD">AMD</option>
+                                <option value="INTC">INTC</option>
+                            </select>
+                        </div>
+                        <h3 id="chart-title" style="margin: 0 auto;">AAPL Historical Performance</h3>
+                        <div class="time-ranges">
+                            <button class="range-btn" data-range="1mo">1M</button>
+                            <button class="range-btn" data-range="3mo">3M</button>
+                            <button class="range-btn" data-range="6mo">6M</button>
+                            <button class="range-btn active" data-range="1y">1Y</button>
+                            <button class="range-btn" data-range="5y">5Y</button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="prediction-section panel">
+                    <div class="prediction-header">
+                        <div>
+                            <h3>Model Forecast</h3>
+                            <p style="color: var(--text-secondary); font-size: 12px; margin-top: 4px;">95% confidence interval shown as shaded band</p>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <div class="horizon-selector" id="horizon-selector">
+                                <span style="color: var(--text-secondary); font-size: 12px; font-weight: 500; margin-right: 4px;">Horizon:</span>
+                                <button class="horizon-btn active" data-horizon="7" id="hz-7">7D</button>
+                                <button class="horizon-btn" data-horizon="14" id="hz-14">14D</button>
+                                <button class="horizon-btn" data-horizon="30" id="hz-30">30D</button>
+                            </div>
+                            <button id="btn-predict" class="btn-primary">Predict</button>
+                        </div>
+                    </div>
+                    
+                    <div class="metrics-grid" id="prediction-results" style="display: none;">
+                        <div class="metric-card">
+                            <span class="metric-label">Current Close</span>
+                            <span class="metric-value" id="val-current">$0.00</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">Forecast End Price</span>
+                            <span class="metric-value highlight" id="val-predicted">$0.00</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">Difference</span>
+                            <span class="metric-value" id="val-diff">$0.00</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">% Change</span>
+                            <span class="metric-value" id="val-pct">0.00%</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">Confidence</span>
+                            <span class="metric-value" id="val-confidence">0%</span>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">Trend</span>
+                            <span class="metric-value indicator" id="val-trend">-</span>
+                        </div>
+                    </div>
+
+                    <!-- CI legend row -->
+                    <div id="forecast-legend" style="display: none; margin-top: 16px; gap: 16px; align-items: center; flex-wrap: wrap;" class="forecast-legend-row">
+                        <div class="legend-pill" style="--pill-color: #a78bfa;">
+                            <span class="legend-dot"></span>Forecast line
+                        </div>
+                        <div class="legend-pill" style="--pill-color: rgba(167,139,250,0.2);">
+                            <span class="legend-band"></span>95% confidence interval
+                        </div>
+                    </div>
+                </div>
+
+                <div class="indicators-section panel" style="margin-top: 24px;">
+                    <h3>Current Technical Indicators</h3>
+                    <div class="metrics-grid" id="indicators-results" style="margin-top: 16px;">
+                        <span style="color: var(--text-secondary);">Loading indicators...</span>
+                    </div>
+                </div>
+            </div>
+            
+        <!-- Other Views can be implemented similarly... -->
+            <div id="view-insights" class="view-section">
+                <h2>Model Explainability</h2>
+                <div class="panel">
+                    <h3>Attention Heatmap</h3>
+                    <div class="chart-container">
+                         <canvas id="attentionChart"></canvas>
+                    </div>
+                </div>
+                <div class="panel mt-4">
+                    <h3>Feature Importance</h3>
+                    <ul id="feature-list" class="feature-list"></ul>
+                </div>
+                <div class="panel mt-4">
+                    <h3>Prediction History</h3>
+                    <div id="prediction-history-results" style="margin-top: 16px;">
+                        <span style="color: var(--text-secondary);">Loading history...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance View -->
+            <div id="view-performance" class="view-section">
+                <h2>Model Performance Metrics</h2>
+                <div class="panel" style="margin-top: 24px;">
+                    <h3>Transformer vs LSTM Comparison</h3>
+                    <div class="metrics-grid" id="metrics-container" style="margin-top: 16px;">
+                        <!-- Metrics injected here via JS -->
+                    </div>
+                </div>
+                <div class="panel" style="margin-top: 24px;">
+                    <h3>Training Loss Curves</h3>
+                    <div class="chart-container">
+                        <canvas id="lossChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+
+        </main>
+    </div>
+
+    <script src="js/charts.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

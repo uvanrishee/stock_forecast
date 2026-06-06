@@ -1,0 +1,11 @@
+flask==3.0.0
+flask-cors==4.0.0
+torch>=2.6.0
+torchvision
+torchaudio
+pandas
+numpy
+scikit-learn
+yfinance
+gunicorn
+apscheduler
